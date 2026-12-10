@@ -1,97 +1,99 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-	<link href="nano-play.css" rel="stylesheet">
-	<link rel="stylesheet" href="../assets/css/header.css">
-    <link rel="shortcut icon" href="../assets/images/favicon.ico">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>nanoStream Live Player</title>
+<!-- Brand fonts: self-hosted on nanocosmos.net, never Google Fonts (product-theme.css USAGE note 1). -->
+<link rel="preconnect" href="https://www.nanocosmos.net" crossorigin>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://www.nanocosmos.net/fonts/LexendDeca-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://www.nanocosmos.net/fonts/SourceSans3-latin.woff2">
+<style>
+  @font-face { font-family: 'Lexend Deca'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/LexendDeca-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Lexend Deca'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/LexendDeca-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 200 900; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/SourceSans3-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 200 900; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/SourceSans3-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+</style>
+<link rel="stylesheet" href="../clipping/product-theme.css">
+<link rel="stylesheet" href="nano-play.css">
 </head>
-
 <body>
-	<div class="playergroup">
-		<div class="playerheader">
-			<h2> Live Stream </h2>
-		</div>
-		<div id="playerDiv"></div>
-		<div id="motivator">
-			<img class="branding" src="../assets/images/nsc.png" />
-			<h4>
-				<span>Interactive Streaming</span><br />
-				that means business.
-			</h4>
-		</div>
-		<div class="latencyheader">Latency</div>
-		<div class="stats flexrow">
-			<div class="grows" id="bufferTimeDelay"></div>
-		</div>
-	</div>
 
-	<script src="//demo.nanocosmos.de/nanoplayer/api/release/nanoplayer.4.min.js?20240815"></script>
-	<script>
+<section class="panel live-panel">
+  <div class="live-head">
+    <h2>Live stream</h2>
+    <span class="badge loading" id="liveBadge"><span class="dot"></span><span id="liveBadgeText">Connecting</span></span>
+  </div>
+  <div class="live-video"><div id="playerDiv"></div></div>
+  <div class="info-row"><span class="label">Latency</span><span class="value" id="bufferTimeDelay">—</span></div>
+  <span class="helper">Real-time playback with nanoStream Player, next to the replay of the same stream.</span>
+</section>
 
-		let player;
+<script src="https://demo.nanocosmos.de/nanoplayer/api/release/nanoplayer.5.min.js"></script>
+<script>
+(function () {
+	"use strict";
 
-		const
-            bintuApiUrl = "https://" + (getQueryVariable("bintu") || "bintu.nanocosmos.de"),
-			streamName = getQueryVariable("streamname") || "",
-			jwtoken = getQueryVariable("jwtoken") || "",
-			config = {
-				"source": {
-                    "group": {
-                        "id": streamName,
-                        "apiurl": bintuApiUrl,
-                        "startQuality": "medium",
-                        ...jwtoken && {
-	                        "security": {
-		                        "jwtoken": jwtoken
-	                        }
-                        }
-                    }
-				},
-				"playback": {
-					"autoplay": true,
-					"automute": true,
-					"muted": true
-				},
-				"style": {
-					"displayMutedAutoplay": false,
-					"width": "auto",
-					"height": "auto"
-				},
-				events: {
-					onStats: function (e) {
-						var stats = e.data.stats;
-						document.getElementById('bufferTimeDelay').textContent = stats.buffer.delay.avg.toFixed(2);
-					}
-				}
-			};
-		document.addEventListener('DOMContentLoaded', function () {
-			player = new NanoPlayer("playerDiv");
-			player.setup(config).then(function (config) {
-				console.log("setup success");
-				console.log("config: " + JSON.stringify(config, undefined, 4));
-			}, function (error) {
-				console.log(error.message);
-			});
-		});
+	const
+		params = new URLSearchParams(window.location.search),
+		streamName = params.get("streamname") || "",
+		jwtoken = params.get("jwtoken") || "",
+		bintuApiUrl = "https://" + (params.get("bintu") || "bintu.nanocosmos.de"),
+		security = jwtoken ? {jwtoken} : {},
+		badge = document.getElementById("liveBadge"),
+		badgeText = document.getElementById("liveBadgeText"),
 
-		// Function to parse URL parameters
-		function getQueryVariable(variable) {
+		setBadge = (kind, text) => {
+			badge.className = "badge " + kind;
+			badgeText.textContent = text;
+		};
 
-			const
-				query = window.location.search.substring(1),
-				vars = query.split("&");
+	if (!streamName) {
+		setBadge("paused", "No stream");
+		return;
+	}
 
-			for (let i = 0; i < vars.length; i++) {
-				const pair = vars[i].split("=");
-				if (decodeURIComponent(pair[0]) === variable) {
-					return decodeURIComponent(pair[1]);
-				}
+	// The stream name is resolved through bintu as a group (ABR ladder, as before).
+	const config = {
+		source: {
+			group: {id: streamName, apiurl: bintuApiUrl, security, startQuality: "medium"}
+		},
+		playback: {autoplay: true, automute: true, muted: true, faststart: true},
+		style: {width: "100%", height: "100%", scaling: "letterbox", displayMutedAutoplay: false},
+		events: {
+			onPlay: () => setBadge("playing", "Live"),
+			// reason "normal" = paused by the viewer; anything else (streamnotfound, …) = no live stream
+			onPause: (e) => setBadge("paused", e && e.data && e.data.reason && e.data.reason !== "normal" ? "Offline" : "Paused"),
+			onLoading: () => setBadge("loading", "Connecting"),
+			onError: (e) => {
+				console.warn("nanoPlayer", e && e.data);
+				setBadge("paused", "Offline");
+			},
+			onStats: (e) => {
+				const delay = e.data && e.data.stats && e.data.stats.buffer && e.data.stats.buffer.delay;
+				if (delay && typeof delay.avg === "number")
+					document.getElementById("bufferTimeDelay").textContent = delay.avg.toFixed(2) + " s";
 			}
-			console.log("Query variable %s not found", variable);
-
 		}
-	</script>
-</body>
+	};
 
+	const player = new NanoPlayer("playerDiv");
+	player.setup(config).then(
+		() => console.log("nanoPlayer setup ok"),
+		(error) => {
+			console.warn("nanoPlayer setup failed", error && error.message);
+			setBadge("paused", "Offline");
+		});
+})();
+</script>
+</body>
 </html>

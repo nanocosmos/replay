@@ -28,6 +28,27 @@ function getQueryVariable(variable) {
 
 }
 
+function setStatus(text, attn = false) {
+	const el = document.getElementById("error");
+	el.textContent = text;
+	el.hidden = !text;
+	el.classList.toggle("status-strip--attn", attn);
+}
+
+// Grow a same-origin iframe to its content height, so the page scrolls instead of the frame.
+function autoHeight(iframe) {
+	let observer;
+	iframe.addEventListener("load", () => {
+		if (observer) observer.disconnect();
+		const doc = iframe.contentDocument;
+		if (!doc || !doc.body) return;
+		const fit = () => { iframe.style.height = doc.documentElement.scrollHeight + "px"; };
+		observer = new ResizeObserver(fit);
+		observer.observe(doc.body);
+		fit();
+	});
+}
+
 // loads the playlist to check that it exists
 // (no real need to load the playlist - hls.js will do it for us,
 // but this way we can just avoid starting everything if the playlist
@@ -47,8 +68,9 @@ function playVideo(stream, token) {
 	const
 		iframe = document.getElementById("iframe");
 
-	iframe.style.display = "block";
-	iframe.src = `nanoplay/nano-play.html?streamname=${stream}&bintu=${BINTU_API}&jwtoken=${token}`;
+	const src = `nanoplay/nano-play.html?streamname=${encodeURIComponent(stream)}&bintu=${BINTU_API}&jwtoken=${token}`;
+	iframe.hidden = false;
+	if (!iframe.src.endsWith(src)) iframe.src = src;
 	document.documentElement.classList.add("withstream");
 
 }
@@ -60,10 +82,12 @@ function showPVR(streamname, sessionTimestamp = 0) {
 		iframe = document.getElementById("pvrFrame");
 
 	if (streamname) {
-		iframe.style.display = "block";
-		iframe.src = `clipping/hls-play.html?streamname=${streamname}&session=${sessionTimestamp}`;
+		const src = `clipping/hls-play.html?streamname=${encodeURIComponent(streamname)}&session=${sessionTimestamp}&hidestream=1`;
+		iframe.hidden = false;
+		// only reload when the stream or session changed
+		if (!iframe.src.endsWith(src)) iframe.src = src;
 	} else {
-		iframe.style.display = "none";
+		iframe.hidden = true;
 		iframe.src = "about:blank";
 	}
 }
@@ -97,10 +121,10 @@ async function runStream(stream) {
 
 		if (_state.url) {
 			showPVR(stream, _state.session);
-			document.getElementById("error").innerText = "";
+			setStatus("");
 		} else {
 			showPVR(null);
-			document.getElementById("error").innerText = "There are no clips available for the supplied stream. Please double-check it has been written correctly, wait a few moments, or try again later.";
+			setStatus("No recording found for this stream yet. Check the stream name; the page checks again every 10 seconds.", true);
 			_timer = setTimeout(runStream, 10000, stream);
 		}
 
@@ -117,7 +141,11 @@ function demo() {
 	const
 		initial = getQueryVariable("streamname") || "";
 
-	document.getElementById("package-version").innerText = `Version ${VERSION}`;
+	document.getElementById("package-version").textContent = `Live Replay library ${VERSION}`;
+	autoHeight(document.getElementById("pvrFrame"));
+	autoHeight(document.getElementById("iframe"));
+
+	if (!initial) setStatus("Enter a stream name to start.");
 	document.getElementById("streamNameInput").value = initial;
 	document.getElementById("streamNameInput")
 		.addEventListener("input", (e) => postRunStream(e.target.value));

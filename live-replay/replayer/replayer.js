@@ -91,17 +91,19 @@ async function init() {
 
 		sessionOffset = (fromMs, session, defaultValue) => session && fromMs ? !isNaN(fromMs) ? (fromMs - session) / 1000 : defaultValue : defaultValue,
 
-		providedStreamname = useShareParams ? shareParams.streamName : _getQueryVariable("streamname"),
+		providedStreamname = (useShareParams ? shareParams.streamName : _getQueryVariable("streamname")) || "",
 
 		isNativeAbr = providedStreamname.endsWith("-abr"),
 
 		streamname = isNativeAbr ? providedStreamname.split("-abr")[0] : providedStreamname;
 
 	if (!streamname)
-		throwErrorWithMessage("URL parameters 'share' or 'streamname' required");
+		throwErrorWithMessage(shareCode
+			? "This share link is damaged or incomplete."
+			: "The link has no clip in it. Open a share link, or add ?streamname=… to the address.");
 
 	if (useShareParams && !shareParams.session)
-		throwErrorWithMessage("Cannot share this video");
+		throwErrorWithMessage("This share link has no session, so the clip cannot be found.");
 
 	const
 		liveReplay = new LiveReplay(providedStreamname);
@@ -187,210 +189,289 @@ async function init() {
 
 }
 
-// Quality Selector Button and Functionality
-function addQualitySelector(hls) {
+// ---------------------------------------------------------------------------
+// UI
+// ---------------------------------------------------------------------------
 
-	const qualitySelector = document.createElement("select");
-	qualitySelector.id = "qualitySelector";
-	qualitySelector.innerHTML = '<option id="autoBitrate" value="-1">Auto</option>'; // Default Auto Quality
+const
+	$ = (id) => document.getElementById(id),
+	SEEK_STEP = 5,          // seconds for arrow keys
+	HIDE_CONTROLS_MS = 2500;
 
-	qualitySelector.addEventListener("change", (event) => {
-		const level = parseInt(event.target.value, 10);
-		hls.currentLevel = level; // Set HLS.js to the selected quality level
-	});
+function showError(title, message) {
+	document.body.classList.remove("loading");
+	document.body.classList.add("witherror");
+	$("errorTitle").textContent = title;
+	$("error").textContent = message;
+}
 
-	document.querySelector(".controls").appendChild(qualitySelector);
+// Readable text for hls.js fatal errors (instead of codes like "manifestLoadError").
+function describeHlsError(data) {
+	switch (data && data.details) {
+		case Hls.ErrorDetails.MANIFEST_LOAD_ERROR:
+		case Hls.ErrorDetails.MANIFEST_LOAD_TIMEOUT:
+		case Hls.ErrorDetails.MANIFEST_PARSING_ERROR:
+			return "The recording for this clip is not available (any more).";
+		case Hls.ErrorDetails.FRAG_LOAD_ERROR:
+		case Hls.ErrorDetails.FRAG_LOAD_TIMEOUT:
+			return "Part of the recording could not be loaded. Check the connection and reload.";
+		default:
+			return "The video could not be played" + (data && data.details ? ` (${data.details}).` : ".");
+	}
+}
 
-	// Populate quality levels
-	hls.on(Hls.Events.MANIFEST_PARSED, () => {
-
-		const levels = hls.levels;
-
-		// sort reverse
-
-		for (let i = levels.length - 1; i >= 0; i--) {
-			const level = levels[i];
-			const option = document.createElement("option");
-			option.value = "" + i;
-			option.textContent = `${level.height}p`; // Example: 720p, 480p
-			qualitySelector.appendChild(option);
-		}
-
-	});
+function requestFullscreen(container, video) {
+	const fsElement = document.fullscreenElement || document.webkitFullscreenElement;
+	if (fsElement) {
+		(document.exitFullscreen || document.webkitExitFullscreen).call(document);
+		return;
+	}
+	// Container first, so the custom controls stay visible (desktop browsers, Android, iPad).
+	// iPhone Safari has no element fullscreen: fall back to the video's native fullscreen.
+	const req = container.requestFullscreen || container.webkitRequestFullscreen;
+	if (req) {
+		const result = req.call(container);
+		if (result && result.catch) result.catch(() => video.webkitEnterFullscreen && video.webkitEnterFullscreen());
+	} else if (video.webkitEnterFullscreen) {
+		video.webkitEnterFullscreen();
+	}
 }
 
 function run({url, cueIn, cueOut, session}) {
 
-	if (url && cueIn >= 0 && cueOut && cueIn < cueOut) {
-		let
-			started = false,
-			qualityDisplay,
-			qualitySelector;
-
-		const
-			$ = (id) => document.getElementById(id),
-
-			stripper = $("stripper"),
-			stripHolder = $("stripHolder"),
-			currentTimeDisplay = $('currentTime'),
-			durationDisplay = $('duration'),
-			fullScreenButton = $('fullScreenButton'),
-			playButton = $('playButton'),
-			muteButton = $('muteButton'),
-			pauseButton = $('pauseButton'),
-			video = $('hlsPlayer'),
-			hls = new Hls({
-				...HLSOPTIONS,
-				maxBufferLength: Math.min(MAX_BUFFER_LENGTH_MAX, Math.round(cueOut - cueIn) + MAX_BUFFER_LENGTH_ADD),
-				startPosition: cueIn
-			}),
-
-			maybeSetTextContent = (element, content) => {
-				if (element.textContent !== content) element.textContent = content;
-			},
-			updateStrip = () => {
-
-				if (currentTimeDisplay && durationDisplay && stripper) {
-					maybeSetTextContent(currentTimeDisplay, formatTime(video.currentTime, session));
-					let useEndTime = Math.min(cueOut || 0, video.duration);
-					maybeSetTextContent(durationDisplay, formatTime(useEndTime, session));
-					const percentage = ((video.currentTime - cueIn) / (useEndTime - cueIn)) * 100;
-					stripper.style.width = `${percentage}%`;
-				}
-
-				// current level - cache element
-				qualityDisplay = qualityDisplay || $("autoBitrate");
-				qualitySelector = qualitySelector || $("qualitySelector");
-
-				if (hls.levels.length > 1) {
-
-					const
-						qualityText = `${hls.levels[hls.currentLevel].height}p`,
-						newContent = `Auto${qualityText ? " (" + qualityText + ")" : ""}`;
-
-					maybeSetTextContent(qualityDisplay, newContent);
-
-					if (qualitySelector.style.display !== "block") {
-						qualitySelector.style.display = "block";
-					}
-
-				} else if (qualitySelector.style.display !== "none") {
-					qualitySelector.style.display = "none";
-				}
-			};
-
-		hls.loadSource(url);
-		hls.attachMedia(video);
-		hls.on(Hls.Events.MANIFEST_PARSED, () => {
-			// if (cueIn >= 1) video.currentTime = cueIn;
-			video.muted = true;
-			video.play()
-				.then(() => {
-
-					muteButton.innerText = video.muted ? "Unmute" : "Mute";
-					started = true;
-
-					// INVESTIGATE: Throws an error - but seems fake!
-
-					document.body.classList.remove("loading");
-					document.body.classList.remove("witherror");
-				})
-				.catch((e) => {
-					console.error(e);
-					document.body.classList.remove("loading");
-					updateStrip();
-				});
-		});
-		hls.on(Hls.Events.ERROR, (e, details) => {
-			console.error(e, details);
-			if (!started) {
-				document.body.classList.remove("loading");
-				document.body.classList.add("witherror");
-				const errorField = document.getElementById("error");
-				if (errorField)
-					errorField.innerText = details?.details || "Video failed to load";
-			}
-		});
-
-		video.addEventListener('playing', () => {
-			document.body.classList.remove("loading");
-			muteButton.innerText = video.muted ? "Unmute" : "Mute";
-			started = true;
-		});
-
-		// Add Quality Selector
-		addQualitySelector(hls);
-
-		video.addEventListener('timeupdate', () => {
-			if (started) {
-				updateStrip();
-				if (video.currentTime > cueOut) {
-					console.log("PAST CUEOUT!!!")
-					video.currentTime = cueIn;
-					video.pause();
-				}
-			}
-		});
-
-		video.addEventListener('seeking', () => {
-
-			if (!started)
-				return;
-
-			if (video.currentTime < cueIn) {
-				video.currentTime = cueIn;
-			} else if (video.currentTime > cueOut) {
-				video.currentTime = cueOut;
-			}
-		});
-
-		fullScreenButton.addEventListener('click',
-			() => $(VIDEO_OBJECT_FOR_FULLSCREEN)
-				.requestFullscreen()
-				.finally(() => {
-				})
-		);
-
-		playButton.addEventListener('click', () => video.play());
-
-		muteButton.addEventListener('click', (e) => {
-			video.muted = !video.muted;
-			e.target.innerText = video.muted ? "Unmute" : "Mute"
-		});
-
-		pauseButton.addEventListener('click', () => video.pause());
-		stripHolder.addEventListener('click', (event) => {
-
-			const
-				rect = stripHolder.getBoundingClientRect(),
-				clickX = event.clientX - rect.left,
-				width = rect.width,
-				percentage = clickX / width,
-				endTime = Math.min(cueOut || 0, video.duration);
-
-			video.currentTime = cueIn + percentage * (endTime - cueIn);
-
-		});
-
-	} else {
-		document.body.classList.add("witherror");
-		document.body.classList.remove("loading");
+	if (!(url && cueIn >= 0 && cueOut && cueIn < cueOut)) {
+		showError("This link is invalid", "The clip's start or end time is missing or out of range.");
+		return;
 	}
+
+	let
+		started = false,
+		hideTimer,
+		dragging = false;
+
+	const
+		stage = $("container"),
+		video = $("hlsPlayer"),
+		seek = $("stripHolder"),
+		fill = $("stripper"),
+		thumb = $("seekThumb"),
+		currentTimeDisplay = $("currentTime"),
+		durationDisplay = $("duration"),
+		playButton = $("playButton"),
+		bigPlay = $("bigPlay"),
+		muteButton = $("muteButton"),
+		fullScreenButton = $("fullScreenButton"),
+		qualitySelector = $("qualitySelector"),
+		qualityAuto = $("autoBitrate"),
+
+		hls = new Hls({
+			...HLSOPTIONS,
+			maxBufferLength: Math.min(MAX_BUFFER_LENGTH_MAX, Math.round(cueOut - cueIn) + MAX_BUFFER_LENGTH_ADD),
+			startPosition: cueIn
+		}),
+
+		setText = (el, text) => {
+			if (el.textContent !== text) el.textContent = text;
+		},
+		endTime = () => Math.min(cueOut, isFinite(video.duration) ? video.duration : cueOut),
+
+		updateStrip = () => {
+			const
+				end = endTime(),
+				pct = end > cueIn ? Math.min(100, Math.max(0, ((video.currentTime - cueIn) / (end - cueIn)) * 100)) : 0;
+
+			setText(currentTimeDisplay, formatTime(video.currentTime, session));
+			setText(durationDisplay, formatTime(end, session));
+			fill.style.width = `${pct}%`;
+			thumb.style.left = `${pct}%`;
+			seek.setAttribute("aria-valuenow", String(Math.round(pct)));
+			seek.setAttribute("aria-valuetext", formatTime(video.currentTime, session));
+
+			// quality label: currentLevel is -1 until hls.js has picked a level
+			if (hls.levels.length > 1) {
+				const level = hls.levels[hls.currentLevel];
+				setText(qualityAuto, level ? `Auto (${level.height}p)` : "Auto");
+				qualitySelector.hidden = false;
+			} else {
+				qualitySelector.hidden = true;
+			}
+		},
+
+		updateState = () => {
+			const playing = !video.paused && !video.ended;
+			document.body.classList.toggle("is-playing", playing);
+			stage.classList.toggle("is-paused", started && !playing);
+			document.body.classList.toggle("is-unmuted", !video.muted);
+			playButton.setAttribute("aria-label", playing ? "Pause" : "Play");
+			muteButton.setAttribute("aria-label", video.muted ? "Unmute" : "Mute");
+		},
+
+		play = () => {
+			if (video.currentTime >= cueOut - 0.1) video.currentTime = cueIn; // replay from the start
+			const p = video.play();
+			if (p && p.catch) p.catch((e) => console.warn("play()", e));
+		},
+		togglePlay = () => (video.paused || video.ended ? play() : video.pause()),
+		toggleMute = () => {
+			video.muted = !video.muted;
+			updateState();
+		},
+		seekTo = (t) => {
+			video.currentTime = Math.min(endTime(), Math.max(cueIn, t));
+			updateStrip();
+		},
+		seekFromPointer = (clientX) => {
+			const rect = seek.getBoundingClientRect();
+			const pct = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+			seekTo(cueIn + pct * (endTime() - cueIn));
+		},
+
+		showControls = () => {
+			stage.classList.add("show-controls");
+			clearTimeout(hideTimer);
+			hideTimer = setTimeout(() => {
+				if (!dragging) stage.classList.remove("show-controls");
+			}, HIDE_CONTROLS_MS);
+		},
+
+		markStarted = () => {
+			if (started) return;
+			started = true;
+			document.body.classList.remove("loading", "witherror");
+			updateState();
+			updateStrip();
+		};
+
+	// ---- playback ----
+
+	hls.loadSource(url);
+	hls.attachMedia(video);
+
+	hls.on(Hls.Events.MANIFEST_PARSED, () => {
+		// Populate quality levels, highest first
+		for (let i = hls.levels.length - 1; i >= 0; i--) {
+			const option = document.createElement("option");
+			option.value = String(i);
+			option.textContent = `${hls.levels[i].height}p`;
+			qualitySelector.appendChild(option);
+		}
+
+		video.muted = true;
+		video.play()
+			.catch((e) => console.warn("Autoplay blocked", e))
+			.finally(markStarted); // blocked autoplay: show the big play button, not an error
+	});
+
+	hls.on(Hls.Events.ERROR, (e, data) => {
+		// Non-fatal errors (e.g. bufferSeekOverHole) are recovered by hls.js itself.
+		if (!data.fatal) {
+			console.warn("hls.js (recovered)", data.details);
+			return;
+		}
+		console.error("hls.js fatal", data);
+		if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+			hls.recoverMediaError();
+			return;
+		}
+		if (!started) showError("This clip cannot be played", describeHlsError(data));
+	});
+
+	qualitySelector.addEventListener("change", (e) => {
+		hls.currentLevel = parseInt(e.target.value, 10);
+	});
+
+	video.addEventListener("playing", markStarted);
+	["play", "pause", "ended", "volumechange"].forEach((ev) => video.addEventListener(ev, updateState));
+
+	video.addEventListener("timeupdate", () => {
+		if (!started) return;
+		if (video.currentTime > cueOut) {
+			video.pause();
+			video.currentTime = cueOut;
+		}
+		if (!dragging) updateStrip();
+	});
+
+	video.addEventListener("seeking", () => {
+		if (!started) return;
+		if (video.currentTime < cueIn) video.currentTime = cueIn;
+		else if (video.currentTime > cueOut) video.currentTime = cueOut;
+	});
+
+	// ---- controls ----
+
+	playButton.addEventListener("click", togglePlay);
+	bigPlay.addEventListener("click", play);
+	muteButton.addEventListener("click", toggleMute);
+	fullScreenButton.addEventListener("click", () => requestFullscreen(stage, video));
+	video.addEventListener("click", () => {
+		// touch: first tap shows the controls, mouse: click toggles play
+		if (window.matchMedia("(hover: none)").matches && !stage.classList.contains("show-controls")) showControls();
+		else togglePlay();
+	});
+	video.addEventListener("dblclick", () => requestFullscreen(stage, video));
+
+	stage.addEventListener("pointermove", showControls);
+	stage.addEventListener("pointerdown", showControls);
+
+	// seek bar: click and drag (mouse, touch, pen)
+	seek.addEventListener("pointerdown", (e) => {
+		dragging = true;
+		seek.classList.add("dragging");
+		seek.setPointerCapture(e.pointerId);
+		seekFromPointer(e.clientX);
+	});
+	seek.addEventListener("pointermove", (e) => {
+		if (dragging) seekFromPointer(e.clientX);
+	});
+	const endDrag = () => {
+		dragging = false;
+		seek.classList.remove("dragging");
+	};
+	seek.addEventListener("pointerup", endDrag);
+	seek.addEventListener("pointercancel", endDrag);
+
+	// keyboard: space/k play-pause, arrows seek, m mute, f fullscreen
+	document.addEventListener("keydown", (e) => {
+		if (e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey || e.altKey) return;
+		const onButton = e.target.tagName === "BUTTON";
+		switch (e.key) {
+			case " ":
+			case "k":
+				if (onButton && e.key === " ") return; // let the focused button handle it
+				e.preventDefault();
+				togglePlay();
+				break;
+			case "ArrowLeft":
+				e.preventDefault();
+				seekTo(video.currentTime - SEEK_STEP);
+				break;
+			case "ArrowRight":
+				e.preventDefault();
+				seekTo(video.currentTime + SEEK_STEP);
+				break;
+			case "m":
+				toggleMute();
+				break;
+			case "f":
+				requestFullscreen(stage, video);
+				break;
+			default:
+				return;
+		}
+		showControls();
+	});
+
+	updateState();
 }
 
 function throwErrorWithMessage(message) {
 	throw new Error(message);
 }
 
-window.addEventListener('load', () => {
-
+window.addEventListener("load", () => {
 	init().then(run).catch((e) => {
-		document.body.classList.add("witherror");
-		document.body.classList.remove("loading");
-		const errorField = document.getElementById("error");
-		if (errorField)
-			errorField.innerText = e.message;
-		else
-			alert(e.message);
+		console.error(e);
+		showError("This link is invalid", e.message);
 	});
 });
