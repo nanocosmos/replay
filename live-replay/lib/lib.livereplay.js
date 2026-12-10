@@ -14,7 +14,7 @@
 
 const
 
-	VERSION = "1.23.0",
+	VERSION = "1.25.0",
 
 	/**
 	 * @type {CONFIG}
@@ -146,6 +146,7 @@ function LiveReplay(streamName, CONFIG = DEFAULT_CONFIG) {
 	function getResolvedHlsUrl(sessionTimestamp) {
 		return getHlsUrl(sessionTimestamp, isNativeAbr ? "-abr":"");
 	}
+
 
 	/**
 	 * Gets the LiveShare URL for a time interval.
@@ -366,6 +367,7 @@ function LiveReplay(streamName, CONFIG = DEFAULT_CONFIG) {
 	 */
 
 	async function load(sessionTimestamp) {
+
 		state = await fetchPlaylist(sessionTimestamp);
 
 		if (CONFIG.DEBUG) console.log(TAG, "HLS Playlist", state);

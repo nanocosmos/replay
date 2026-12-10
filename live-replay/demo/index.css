@@ -1,0 +1,29 @@
+/* Live Replay demo (replay + live side by side).
+   Loaded after clipping/product-theme.css; theme tokens only. */
+
+.workbench { display: flex; flex-direction: column; gap: 16px; }
+.stream-panel { margin: 0; }
+.stream-panel .field { margin: 0; }
+.status-strip[hidden] { display: none; }
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(340px, 480px);
+  gap: 18px;
+  align-items: start;
+}
+.demo-pane--live { position: sticky; top: 16px; }
+
+.demo-grid iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+#pvrFrame { min-height: 600px; }
+#iframe { height: 420px; }
+
+@media (max-width: 1100px) {
+  .demo-grid { grid-template-columns: 1fr; }
+  .demo-pane--live { position: static; order: -1; }
+}

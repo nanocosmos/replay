@@ -1,160 +1,255 @@
-.loading .videoloading {
-	display: flex;
+/* nanoStream Live Replay — replayer (share / embed player).
+   Loaded AFTER the unmodified product-theme.css; theme tokens only.
+   Full-bleed, video first, no header/footer: the page also runs inside iframes as the embed. */
+
+html, body {
+  height: 100%;
+  margin: 0;
 }
-
-.witherror .error {
-	display: flex;
-}
-
-.witherror .container, .loading .container {
-	display: none;
-}
-
-#fullScreenButton {
-	margin-right: 0.5rem;
-}
-
-select#qualitySelector {
-	margin: 0 10px 0 -10px;
-	display: inline;
-	background: gray;
-	border: 0;
-	color: white;
-	border-radius: 0.25rem;
-	padding: 0.2rem;
-	height: 1.75rem;
-	text-align: center;
-	font-size: 0.75rem;
-}
-
-
-.error, .videoloading {
-	display: none;
-	background: #ff8800;
-	width: 100%;
-	height: 100%;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	color: white;
-	font-size: 4rem;
-	text-align: center;
-}
-
-.title {
-	background: #ff8800;
-	color: white;
-	padding: 0.25rem;
-}
-
-
-.container {
-	margin: 0;
-	width: 100%;
-	height: 100%;
-	align-content: center;
-}
-
 body {
-	font-family: sans-serif;
-	margin: 0;
-	overflow: hidden;
-	width: 100%;
-	height: 100%;
-	position: absolute;
-	display: flex;
-	align-items: center;
-	background: slategray;
+  min-height: 0;
+  overflow: hidden;
+  background: #000; /* the frame around video, not a themed surface (same reasoning as .monitor) */
 }
 
-.relative {
-	position: relative;
+/* ---------- stage ---------- */
+
+.stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.stage video::-webkit-media-controls { display: none !important; }
+
+/* ---------- loading / error ---------- */
+
+.state {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: var(--bg);
+  color: var(--text-primary);
+  z-index: 30;
+}
+.loading .state--loading,
+.witherror .state--error { display: flex; }
+.loading .bar, .witherror .bar,
+.loading .bigplay, .witherror .bigplay { display: none; }
+
+.state--loading { font-size: 15px; color: var(--text-muted); }
+.spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid var(--border-strong);
+  border-top-color: var(--accent-blue);
+  animation: rp-spin 0.9s linear infinite;
+}
+@keyframes rp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+.state--error {
+  background: radial-gradient(ellipse at center, var(--panel) 0%, var(--bg) 70%);
+}
+.state-logo { height: 28px; width: auto; opacity: 0.9; }
+.state--error h1 {
+  margin: 6px 0 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(20px, 4vw, 30px);
+}
+.state--error p {
+  margin: 0;
+  max-width: 520px;
+  font-size: 16px;
+  color: var(--text-muted);
+}
+.state--error .page-version {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
-.grows {
-	flex-grow: 1
+/* ---------- big play ---------- */
+
+.bigplay {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--blend-orange);
+  box-shadow: var(--shadow-btn);
+  color: var(--text-on-accent);
+  cursor: pointer;
+  z-index: 15;
+}
+.bigplay svg { width: 34px; height: 34px; margin-left: 4px; }
+.bigplay:hover { background: var(--blend-orange-hover); box-shadow: var(--shadow-btn-hover); }
+.is-paused .bigplay { display: flex; }
+
+/* ---------- control bar ---------- */
+
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 18px 12px calc(8px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(13, 23, 30, 0) 0%, rgba(13, 23, 30, 0.85) 45%, rgba(13, 23, 30, 0.95) 100%);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+/* Visible: while paused, while the pointer moves (.show-controls), with keyboard focus,
+   and always on touch devices (no hover to reveal it). */
+.is-paused .bar,
+.show-controls .bar,
+.bar:focus-within {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .bar { opacity: 1; transform: none; pointer-events: auto; }
+}
+.stage:not(.show-controls):not(.is-paused) { cursor: none; }
+@media (prefers-reduced-motion: reduce) { .bar { transition: none; } }
+
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bar-spacer { flex: 1; }
+
+.rp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.rp-btn svg { width: 22px; height: 22px; }
+.rp-btn:hover { background: rgba(255, 255, 255, 0.12); }
+
+#playButton .i-pause, .is-playing #playButton .i-play { display: none; }
+.is-playing #playButton .i-pause { display: block; }
+#muteButton .i-sound, .is-unmuted #muteButton .i-muted { display: none; }
+.is-unmuted #muteButton .i-sound { display: block; }
+
+.time {
+  display: flex;
+  gap: 6px;
+  margin-left: 4px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.time-sep { color: var(--text-muted); }
+
+.bar select {
+  width: auto;
+  height: 30px;
+  padding: 0 28px 0 10px;
+  font-size: 13px;
+  background-color: rgba(13, 23, 30, 0.8);
 }
 
-.flexrow {
-	flex-direction: row;
-	display: flex;
+.bar-logo {
+  height: 18px;
+  width: auto;
+  margin: 0 6px 0 8px;
+  opacity: 0.85;
 }
 
-.title, .controls {
-	position: ABSOLUTE;
-	width: 100%;
-	left: 0;
-	visibility: hidden;
-	transition: all 0.25s linear;
-	z-index: 100;
+/* ---------- seek bar (clip range) ---------- */
+
+.seek {
+  position: relative;
+  height: 18px;
+  margin: 0 6px 4px;
+  cursor: pointer;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+}
+.seek-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: height 0.15s ease;
+}
+.seek:hover .seek-track, .seek.dragging .seek-track { height: 6px; }
+.seek-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent-orange);
+}
+.seek-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--accent-orange);
+  box-shadow: var(--shadow-sm);
+  transform: scale(0);
+  transition: transform 0.15s ease;
+}
+.seek:hover .seek-thumb, .seek.dragging .seek-thumb, .seek:focus-visible .seek-thumb { transform: scale(1); }
+@media (hover: none) { .seek-thumb { transform: scale(1); } }
+
+/* ---------- narrow frames ---------- */
+
+@media (max-width: 480px) {
+  .bar-logo { display: none; }
+  .time { font-size: 12px; }
+  .time-sep, #duration { display: none; }
+  .bigplay { width: 60px; height: 60px; margin: -30px 0 0 -30px; }
+  .bigplay svg { width: 26px; height: 26px; }
 }
 
-.container:hover > .title,
-.container:hover > .controls {
-	visibility: visible;
-}
-
-.controls {
-	position: absolute;
-	bottom: 0;
-	display: flex;
-	align-items: center;
-	padding: 5px;
-	gap: 0.5rem;
-	background-color: #f0f0f0;
-	min-height: 2rem;
-	font-size: 0.75rem;
-}
-
-.controls button {
-	background-color: gray;
-	color: white;
-	border: none;
-	padding: 5px 10px;
-	cursor: pointer;
-	border-radius: 5px;
-	height: 1.75rem;
-	font-size: inherit;
-}
-
-.controls button:hover {
-	background-color: #ff8800;
-}
-
-#stripper {
-	background: #ff8800;
-	height: 100%;
-	transition: all 0.5s linear;
-}
-
-#strip {
-	gap: 0.5rem;
-}
-
-video::-webkit-media-controls {
-	display: none !important;
-}
-
-video::-moz-media-controls {
-	display: none !important;
-}
-
-video::-o-media-controls {
-	display: none !important;
-}
-
-video::media-controls {
-	display: none !important;
-}
-
-
-#container {
-	height: 100%;
-}
-
-video {
-	width: 100%;
-	display: block;
-	height: 100%;
-	object-fit: contain;
-}
+.bar select[hidden] { display: none; }

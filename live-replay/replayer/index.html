@@ -1,47 +1,105 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>nanoStream - Live Replay</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Video clip · nanoStream Live Replay</title>
+<meta name="description" content="A clip shared from a live stream, played with nanoStream Live Replay.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0d171e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes"/>
-    <meta name="apple-mobile-web-app-status-bar-style" content="black"/>
-    <meta name="theme-color" content="#000000">
-    <meta name="description" content="Video shared from a Live Stream"/>
+<!-- Link previews (Slack, Teams, WhatsApp, …) -->
+<meta property="og:type" content="video.other">
+<meta property="og:site_name" content="nanocosmos">
+<meta property="og:title" content="Video clip · nanoStream Live Replay">
+<meta property="og:description" content="A clip shared from a live stream. Tap to play.">
+<meta property="og:image" content="https://www.nanocosmos.net/wp-content/uploads/2025/03/Nanocosmos_logo_RGB_on-dark-bg.png">
+<meta name="twitter:card" content="summary">
 
-    <link href="replayer.css" rel="stylesheet"/>
-    <link rel="shortcut icon" href="favicon.ico">
+<link rel="shortcut icon" href="favicon.ico">
 
-    <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
-    <script type="module" src="replayer.js?20250828"></script>
+<!-- Brand fonts: self-hosted on nanocosmos.net, never Google Fonts (product-theme.css USAGE note 1). -->
+<link rel="preconnect" href="https://www.nanocosmos.net" crossorigin>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://www.nanocosmos.net/fonts/LexendDeca-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://www.nanocosmos.net/fonts/SourceSans3-latin.woff2">
+<style>
+  @font-face { font-family: 'Lexend Deca'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/LexendDeca-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Lexend Deca'; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/LexendDeca-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 200 900; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/SourceSans3-latin.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Source Sans 3'; font-style: normal; font-weight: 200 900; font-display: swap;
+    src: url('https://www.nanocosmos.net/fonts/SourceSans3-latin-ext.woff2') format('woff2');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+</style>
+<!-- Theme first, unmodified; page-specific rules second (two-file pattern). -->
+<link rel="stylesheet" href="product-theme.css">
+<link rel="stylesheet" href="replayer.css">
+
+<!-- hls.js pinned to major 1 (not @latest): a new major must not reach every share link unannounced. -->
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<script type="module" src="replayer.js"></script>
 </head>
 <body class="loading">
-<div class="flexcol container relative">
-    <div id="container" class="grows">
-        <video id="hlsPlayer"></video>
-    </div>
-    <div class="controls flexrow">
-        <button id="muteButton">Unmute</button>
-        <button id="playButton">Play</button>
-        <button id="pauseButton">Pause</button>
-        <div id="strip" class="flexrow grows">
-            <div id="currentTime">0:00</div>
-            <div id="stripHolder" class="relative grows">
-                <div id="stripper"></div>
-            </div>
-            <div id="duration">0:00</div>
-        </div>
-        <button id="fullScreenButton">Full Screen</button>
 
+<div class="stage" id="container">
+  <video id="hlsPlayer" playsinline muted></video>
+
+  <!-- Loading / error states -->
+  <div class="state state--loading" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span>
+    <span>Loading video…</span>
+  </div>
+  <div class="state state--error" role="alert">
+    <img class="state-logo" src="https://www.nanocosmos.net/wp-content/uploads/2026/06/nanoStream-logo-V1.webp" alt="nanoStream">
+    <h1 id="errorTitle">This link is invalid</h1>
+    <p id="error">The clip could not be found.</p>
+    <!-- Page version: shown on the error screen only, the player itself is full-bleed. -->
+    <div class="page-version" aria-label="Page version">
+      <span>v<!-- version -->2.0.0<!-- /version --></span>
+      <span aria-hidden="true">·</span>
+      <span>Updated <!-- updated -->2026-12-10<!-- /updated --></span>
     </div>
+  </div>
+
+  <!-- Big play button when autoplay was blocked or the clip ended -->
+  <button type="button" class="bigplay" id="bigPlay" aria-label="Play">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+  </button>
+
+  <!-- Control bar -->
+  <div class="bar" id="bar">
+    <div class="seek" id="stripHolder" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="">
+      <div class="seek-track"><div class="seek-fill" id="stripper"></div><div class="seek-thumb" id="seekThumb"></div></div>
+    </div>
+    <div class="bar-row">
+      <button type="button" class="rp-btn" id="playButton" aria-label="Play">
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="rp-btn" id="muteButton" aria-label="Unmute">
+        <svg class="i-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+        <svg class="i-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+      </button>
+      <div class="time"><span id="currentTime">--:--:--</span><span class="time-sep">/</span><span id="duration">--:--:--</span></div>
+      <div class="bar-spacer"></div>
+      <select id="qualitySelector" aria-label="Quality" hidden>
+        <option id="autoBitrate" value="-1">Auto</option>
+      </select>
+      <img class="bar-logo" src="https://www.nanocosmos.net/wp-content/uploads/2026/06/nanoStream-logo-V1.webp" alt="nanoStream">
+      <button type="button" class="rp-btn" id="fullScreenButton" aria-label="Full screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
 </div>
-<div class="error" id="error">
-    This Link Is Invalid
-</div>
-<div class="videoloading">
-    Loading video
-</div>
+
 </body>
 </html>

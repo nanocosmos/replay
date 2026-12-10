@@ -70,52 +70,65 @@ https://docs.nanocosmos.de/docs/cloud-frontend-v3/Dashboard_Live_Processing#outp
 A library to integrate in your workflow that provides the relevant URLs you need for this service.
 [Check Out the Documentation](api.md)
 
-Package path: live-replay/lib/lib.livereplay.js 
+Package path: live-replay/lib/lib.livereplay.js
 Web URL: https://replay.nanocosmos.de/live-replay/lib/lib.livereplay.js
 
 #### Live and Clipping Demo App
 
-Web application showing replay, clipping, share link creation and real-time live playback side by side.
+Web application showing replay, clipping, share link creation and real-time live playback side by side, in the nanocosmos design.
 
-Package path: live-replay/demo/index.html 
+Package path: live-replay/demo/index.html
 Web URL: https://replay.nanocosmos.de/live-replay/demo/index.html?streamname=XXXXX-YYYYY
 
-Replace XXXXX-YYYYY with your stream name or enter it in the top right field.
+Replace XXXXX-YYYYY with your stream name or enter it in the Stream name field. Optional: `&jwtoken=<JWT>` for secure live playback, `&bintu=<host>` for another bintu API.
 
-On the left side you will see the playback of the replay stream.
-On the right side you will see the real-time playback of the stream with H5Live.
-
-- Use the slider on the video area on the left side to jump back to a past time of the stream, or use the button directly below (e.g. go back 30 seconds)
-- Use the buttons "Set Start Point" and "Set End Point" to set the timestamps for start and end of the stream sequence you would like to share.
-- The share URL is displayed below the buttons.
-- Use the "Share" button for playback and/or sharing in a new browser tab
-
-Additionally info: if you would like to process/download/convert the clip, an ffmpeg command is shown to generate a mp4 file of the specified stream sequence.
+- Left: the Clipping Demo App (`demo/clipping/hls-play.html`) for the replay: rewind, set start and end points, share, embed and ffmpeg outputs (see below).
+- Right: real-time live playback with nanoStream Player 5 (`demo/nanoplay/nano-play.html`), with live state and latency.
+- Until a recording exists, the page checks again every 10 seconds.
+- On narrow screens the live player comes first, then the replay.
 
 #### Clipping Demo App
 
-Web application showing replay, clipping and share link creation.
+Web application showing replay, clipping and share link creation, in the nanocosmos design.
 
-Package path: live-replay/demo/clipping/index.html 
+Package path: live-replay/demo/clipping/index.html
 Web URL: https://replay.nanocosmos.de/live-replay/demo/clipping/index.html?streamname=XXXXX-YYYYY
 
-Replace XXXXX-YYYYY with your stream name or enter it in the top right field.
+Replace XXXXX-YYYYY with your stream name, or open the page without parameters and enter it
+in the Stream field. Add `&session=<timestamp ms>` for a specific session (default: the latest
+recording) and `&debug=1` for hls.js logs.
 
-- Use the slider on the video area on the left side to jump back to a past time of the stream, or use the button directly below (e.g. go back 30 seconds)
-- Use the buttons "Set Start Point" and "Set End Point" to set the timestamps for start and end of the stream sequence you would like to share.
-- The share URL is displayed below the buttons.
-- Use the "Share" button for playback and/or sharing in a new browser tab
+- Use the slider on the video, or the 30 s buttons below it, to jump back and forth. Wall clock and distance to live are shown next to them.
+- One-click share: first or last 10 s / 30 s of the recording, opened in a new tab.
+- Custom clip: "Set start" and "Set end" take the playback position, or type a wall-clock time (HH:MM:SS) and press Enter. "Share clip" opens it in a new tab.
+- Clip outputs, each with a Copy button: share URL, embed URL, and an ffmpeg command that cuts the clip to an mp4 file.
 
-Additionally info: if you would like to process/download/convert the clip, an ffmpeg command is shown to generate a mp4 file of the specified stream sequence.
+`hls-play.html` is the same tool without header and footer, for use inside a frame
+(`live-replay/demo/clipping/hls-play.html?streamname=XXXXX-YYYYY`).
+
+Share and embed links open the hosted replayer at `https://replay.nanocosmos.de/live-replay/replayer`
+(`REPLAY_CONFIG` in `demo/clipping/hls-play.js`).
+
+The pages are ES modules that import `lib/lib.livereplay.js`, so they need an http server
+(`npm run start-demo`, or `python3 -m http.server` in the repo root). Opened from disk
+(`file://`) they do not start.
 
 #### Replayer App
 
-Lean player app for playback of replay share links.
+Lean, full-screen player for share and embed links, in the nanocosmos design. It plays only the
+clip's range and stops at its end.
 
-Package path: live-replay/replayer/index.html 
+Package path: live-replay/replayer/index.html
 Web URL: https://replay.nanocosmos.de/live-replay/replayer/index.html?share=YOUR_SHARE
 
-Replace YOUR_SHARE with your share string.
+Replace YOUR_SHARE with your share string. Embed form:
+`replayer/?streamname=XXXXX-YYYYY&from=<ISO date>&to=<ISO date>&session=<timestamp ms>`.
+
+- Controls: play/pause, mute, wall-clock time, clip progress bar (click or drag), quality (ABR streams), fullscreen.
+- The control bar is always visible on touch devices; with a mouse it shows on movement and while paused.
+- Keyboard: Space or K play/pause, arrow keys ±5 s, M mute, F fullscreen.
+- When the browser blocks autoplay, a play button is shown.
+- Invalid links, missing recordings and playback failures show a readable message.
 
 #### Dependencies
 
